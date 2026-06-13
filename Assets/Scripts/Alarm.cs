@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 
 [RequireComponent(typeof(AudioSource))]
@@ -7,7 +8,9 @@ public class Alarm : MonoBehaviour
     [SerializeField] private HouseDetector _detector;
 
     private AudioSource _audioSource;
-    private bool _isCrookInside;
+    private float _maxVolume = 1f;
+    private float _minVolume = 0f;
+    private Coroutine _volumeRoutine;
 
     private void Awake()
     {
@@ -18,23 +21,34 @@ public class Alarm : MonoBehaviour
 
     private void OnEnable()
     {
-        _detector.CrookStateChanged += OnCrookStateChanged;
+        _detector.CrookEntered += OnCrookEntered; 
+        _detector.CrookExited += OnCrookExited;
     }
 
     private void OnDisable()
     {
-        _detector.CrookStateChanged -= OnCrookStateChanged;
+        _detector.CrookEntered -= OnCrookEntered;
+        _detector.CrookExited -= OnCrookExited;
     }
 
-    private void Update()
+    private void StartVolumeChange(float volume) 
     {
-        float targetVolume = _isCrookInside ? 1f : 0f;
+        if (_volumeRoutine != null)
+            StopCoroutine(_volumeRoutine);
 
-        _audioSource.volume = Mathf.MoveTowards(_audioSource.volume, targetVolume, _volumeChangeSpeed * Time.deltaTime);
+        _volumeRoutine = StartCoroutine(ChangeVolume(volume)); 
     }
 
-    private void OnCrookStateChanged(bool isInside) 
+    private IEnumerator ChangeVolume(float targetVolume)
     {
-        _isCrookInside = isInside;
+        while (_audioSource.volume != targetVolume)
+        {
+            _audioSource.volume = Mathf.MoveTowards(_audioSource.volume, targetVolume, _volumeChangeSpeed * Time.deltaTime);
+            yield return null;
+        }
     }
+
+    private void OnCrookEntered() => StartVolumeChange(_maxVolume);
+
+    private void OnCrookExited() => StartVolumeChange(_minVolume);
 }
